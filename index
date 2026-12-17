@@ -1,0 +1,1457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>AI Video Tool — MiniMax-style video studio, bring your own key</title>
+<meta name="description" content="A free MiniMax-style AI video studio. Text-to-video, image-to-video and character reference with Hailuo / MiniMax-H3 models, using your own API key." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  button, [role="button"], select, summary, input:not([type="checkbox"],[type="radio"]) { min-height: 2.25rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#edf0f4; --bg2:#e2e7ee; --surface:#ffffff; --surface2:#f5f7fa; --ink:#141a22; --muted:#5b6776;
+    --line:#d5dce5; --accent:#e64a19; --accent-ink:#ffffff; --accent-soft:#fdeee7;
+    --teal:#0b7285; --teal-soft:#e3f2f5; --good:#177245; --warn:#9a6206; --bad:#b42318;
+    --stage:#0b0e13; --shadow:0 18px 44px rgba(20,30,45,.14); --radius:18px;
+    --font:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --display:"Sora","Manrope",system-ui,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0c0f14; --bg2:#11161e; --surface:#151b24; --surface2:#1a212d; --ink:#eef2f7; --muted:#9aa7b8;
+      --line:#28313f; --accent:#ff6a3d; --accent-soft:#2c1c15; --teal:#4cc3d9; --teal-soft:#122830;
+      --good:#4cc38a; --warn:#f5b544; --bad:#ff8a7a; --shadow:0 18px 44px rgba(0,0,0,.45); }
+  }
+  html[data-theme="light"]{ --bg:#edf0f4; --bg2:#e2e7ee; --surface:#fff; --surface2:#f5f7fa; --ink:#141a22; --muted:#5b6776; --line:#d5dce5; --accent:#e64a19; --accent-soft:#fdeee7; --teal:#0b7285; --teal-soft:#e3f2f5; --good:#177245; --warn:#9a6206; --bad:#b42318; --shadow:0 18px 44px rgba(20,30,45,.14); color-scheme:light; }
+  html[data-theme="dark"]{ --bg:#0c0f14; --bg2:#11161e; --surface:#151b24; --surface2:#1a212d; --ink:#eef2f7; --muted:#9aa7b8; --line:#28313f; --accent:#ff6a3d; --accent-soft:#2c1c15; --teal:#4cc3d9; --teal-soft:#122830; --good:#4cc38a; --warn:#f5b544; --bad:#ff8a7a; --shadow:0 18px 44px rgba(0,0,0,.45); color-scheme:dark; }
+
+  body{ margin:0; font-family:var(--font); background:var(--bg); color:var(--ink); line-height:1.5; }
+  a{ color:var(--teal); font-weight:700; }
+  h1,h2,h3{ font-family:var(--display); line-height:1.12; margin:0; letter-spacing:-.01em; }
+  .wrap{ max-width:1240px; margin:0 auto; padding:0 18px 72px; }
+
+  /* intro */
+  .intro{ padding:30px 0 20px; display:flex; gap:22px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; }
+  .intro h1{ font-size:clamp(30px,5.2vw,52px); font-weight:800; max-width:15em; }
+  .intro h1 .hl{ color:var(--accent); }
+  .intro p.lead{ margin:12px 0 0; font-size:clamp(15px,2vw,18px); color:var(--muted); max-width:44em; font-weight:500; }
+  .badges{ display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
+  .badge{ display:inline-flex; align-items:center; gap:7px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; background:var(--surface); font-size:13px; font-weight:700; }
+  .badge .dot{ width:8px; height:8px; border-radius:50%; background:var(--good); }
+  .badge.free{ background:var(--accent-soft); border-color:transparent; color:var(--accent); }
+  .intro-actions{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .lang-toggle,.theme-toggle{ display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; background:var(--surface); }
+  .lang-toggle button,.theme-toggle button{ border:0; background:transparent; color:var(--muted); font:inherit; font-weight:800; font-size:13px; padding:8px 14px; cursor:pointer; min-height:36px; }
+  .lang-toggle button[aria-pressed="true"],.theme-toggle button[aria-pressed="true"]{ background:var(--ink); color:var(--bg); }
+
+  /* studio grid */
+  .studio{ display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:18px; align-items:start; }
+  @media (max-width:920px){ .studio{ grid-template-columns:1fr; } }
+  .panel{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .panel-pad{ padding:20px; }
+  @media (max-width:560px){ .panel-pad{ padding:16px; } .wrap{ padding:0 12px 56px; } }
+  .sticky{ position:sticky; top:14px; }
+  @media (max-width:920px){ .sticky{ position:static; } }
+
+  .sec-label{ font-size:12px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); margin:22px 0 10px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .sec-label:first-child{ margin-top:0; }
+  .sec-label .hint{ text-transform:none; letter-spacing:0; font-weight:600; font-size:12.5px; }
+
+  /* mode tabs */
+  .tabs{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tab{ border:1.5px solid var(--line); background:var(--surface2); color:var(--ink); border-radius:14px; padding:12px 10px; cursor:pointer; font:inherit; text-align:left; min-height:64px; }
+  .tab b{ display:block; font-size:14.5px; }
+  .tab span{ display:block; font-size:12px; color:var(--muted); font-weight:600; margin-top:2px; }
+  .tab[aria-selected="true"]{ border-color:var(--accent); background:var(--accent-soft); }
+  .tab svg{ width:20px; height:20px; stroke:var(--accent); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; margin-bottom:5px; }
+
+  /* model cards */
+  .models{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  @media (max-width:560px){ .models{ grid-template-columns:1fr; } }
+  .model{ border:1.5px solid var(--line); background:var(--surface2); border-radius:14px; padding:11px 13px; cursor:pointer; font:inherit; text-align:left; color:var(--ink); }
+  .model b{ font-size:14px; font-family:var(--mono); font-weight:600; }
+  .model .tag{ float:right; font-size:11px; font-weight:800; color:var(--teal); background:var(--teal-soft); padding:2px 8px; border-radius:999px; }
+  .model span.desc{ display:block; font-size:12.5px; color:var(--muted); font-weight:600; margin-top:3px; clear:both; }
+  .model[aria-pressed="true"]{ border-color:var(--accent); background:var(--accent-soft); }
+  .model:disabled{ opacity:.42; cursor:not-allowed; }
+
+  /* pills */
+  .pills{ display:flex; gap:7px; flex-wrap:wrap; }
+  .pill{ border:1.5px solid var(--line); background:var(--surface2); color:var(--ink); border-radius:999px; padding:8px 15px; font:inherit; font-weight:800; font-size:13.5px; cursor:pointer; min-height:38px; }
+  .pill[aria-pressed="true"]{ background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .pill small{ font-weight:600; opacity:.7; }
+  .ratio-pill{ display:inline-flex; flex-direction:column; align-items:center; gap:5px; border-radius:13px; padding:9px 13px; }
+  .ratio-box{ border:2px solid currentColor; border-radius:3px; display:block; }
+  .settings-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:560px){ .settings-grid{ grid-template-columns:1fr; } }
+  input[type="range"]{ width:100%; accent-color:var(--accent); min-height:36px; }
+  .dur-val{ font-family:var(--mono); font-weight:600; color:var(--accent); }
+
+  /* inputs */
+  label.f-label{ display:block; font-size:13px; font-weight:800; margin:14px 0 6px; }
+  label.f-label .opt{ color:var(--muted); font-weight:600; }
+  textarea, input[type="text"], input[type="password"], input[type="url"], select{
+    width:100%; font:inherit; font-size:15px; color:var(--ink); background:var(--surface2);
+    border:1.5px solid var(--line); border-radius:12px; padding:11px 13px; }
+  textarea{ resize:vertical; min-height:96px; line-height:1.55; }
+  textarea:focus, input:focus, select:focus{ outline:2px solid var(--accent); outline-offset:1px; border-color:transparent; }
+  .char-count{ font-size:12px; color:var(--muted); font-weight:700; font-family:var(--mono); }
+  .char-count.over{ color:var(--bad); }
+  .two{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:560px){ .two{ grid-template-columns:1fr; } }
+
+  .scene{ border:1.5px solid var(--line); border-radius:14px; padding:13px; margin-bottom:10px; background:var(--surface); }
+  .scene-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .scene-head b{ font-family:var(--display); font-size:14px; }
+  .scene-head .scene-no{ display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:8px; background:var(--ink); color:var(--bg); font-size:12.5px; margin-right:8px; font-family:var(--mono); }
+  .icon-btn{ border:1px solid var(--line); background:var(--surface2); color:var(--muted); border-radius:10px; width:38px; height:38px; cursor:pointer; font-size:16px; line-height:1; }
+  .icon-btn:hover{ color:var(--bad); border-color:var(--bad); }
+
+  .chips{ display:flex; gap:6px; flex-wrap:wrap; }
+  .chip{ border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:999px; padding:7px 12px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; min-height:36px; }
+  .chip:hover{ border-color:var(--accent); color:var(--accent); }
+  .chip[aria-pressed="true"]{ background:var(--teal-soft); border-color:var(--teal); color:var(--teal); }
+  .chip.mono{ font-family:var(--mono); font-weight:600; font-size:11.5px; }
+
+  .toggle-row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .toggle{ display:inline-flex; align-items:center; gap:9px; border:1.5px solid var(--line); background:var(--surface2); border-radius:999px; padding:8px 14px 8px 9px; font:inherit; font-weight:800; font-size:13.5px; cursor:pointer; color:var(--ink); min-height:40px; }
+  .toggle .sw{ width:34px; height:20px; border-radius:999px; background:var(--line); position:relative; flex:none; transition:background .15s; }
+  .toggle .sw::after{ content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:#fff; transition:left .15s; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .toggle[aria-pressed="true"] .sw{ background:var(--good); }
+  .toggle[aria-pressed="true"] .sw::after{ left:17px; }
+
+  /* upload */
+  .drop{ border:2px dashed var(--line); border-radius:14px; padding:18px 14px; text-align:center; cursor:pointer; background:var(--surface2); color:var(--muted); font-weight:700; font-size:13.5px; }
+  .drop:hover,.drop.drag{ border-color:var(--accent); color:var(--accent); }
+  .drop svg{ width:26px; height:26px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; display:block; margin:0 auto 6px; }
+  .thumb-row{ display:flex; gap:9px; flex-wrap:wrap; margin-top:10px; }
+  .thumb{ position:relative; width:104px; }
+  .thumb img{ width:104px; height:74px; object-fit:cover; border-radius:11px; border:1px solid var(--line); display:block; }
+  .thumb .rm{ position:absolute; top:-7px; right:-7px; width:26px; height:26px; border-radius:50%; border:0; background:var(--ink); color:var(--bg); cursor:pointer; font-size:14px; line-height:1; }
+  .thumb .cap{ font-size:11px; font-weight:800; color:var(--muted); text-align:center; margin-top:4px; }
+  .hidden{ display:none !important; }
+
+  /* key panel */
+  .key-box{ border:1.5px solid var(--teal); background:var(--teal-soft); border-radius:14px; padding:14px; }
+  .key-row{ display:flex; gap:8px; }
+  .key-row input{ flex:1; min-width:0; font-family:var(--mono); font-size:13.5px; background:var(--surface); }
+  .btn{ border:0; border-radius:12px; padding:11px 18px; font:inherit; font-weight:800; font-size:14.5px; cursor:pointer; min-height:44px; display:inline-flex; align-items:center; gap:8px; justify-content:center; text-decoration:none; }
+  .btn-ghost{ background:var(--surface); color:var(--ink); border:1.5px solid var(--line); }
+  .btn-ghost:hover{ border-color:var(--ink); }
+  .btn-small{ padding:8px 13px; min-height:38px; font-size:13px; border-radius:10px; }
+  .privacy-note{ font-size:12.5px; color:var(--muted); font-weight:600; margin:9px 0 0; }
+  details.adv{ margin-top:10px; }
+  details.adv summary{ cursor:pointer; font-weight:800; font-size:13px; color:var(--teal); padding:6px 0; }
+
+  /* generate bar */
+  .gen-bar{ margin-top:22px; border-top:1px solid var(--line); padding-top:16px; }
+  .cost-line{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .cost-line .est{ font-family:var(--display); font-size:21px; font-weight:800; }
+  .cost-line .est small{ font-size:12.5px; color:var(--muted); font-weight:700; font-family:var(--font); }
+  .btn-generate{ width:100%; background:var(--accent); color:var(--accent-ink); font-size:17px; padding:16px; border-radius:15px; font-family:var(--display); }
+  .btn-generate:hover{ filter:brightness(1.07); }
+  .btn-generate:disabled{ opacity:.55; cursor:wait; }
+  .gen-sub{ text-align:center; font-size:12.5px; color:var(--muted); font-weight:600; margin:9px 0 0; }
+  .final-prompt{ margin-top:14px; }
+  .final-prompt summary{ cursor:pointer; font-weight:800; font-size:13px; color:var(--teal); padding:6px 0; }
+  .final-prompt pre{ white-space:pre-wrap; word-break:break-word; background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:13px; font-family:var(--mono); font-size:12.5px; line-height:1.6; max-height:260px; overflow:auto; }
+
+  /* preview stage */
+  .stage{ background:var(--stage); border-radius:var(--radius) var(--radius) 0 0; padding:22px 18px 16px; color:#e8edf4; }
+  .stage-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; font-size:12px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:#8b98a9; }
+  .rec{ display:inline-flex; align-items:center; gap:7px; }
+  .rec i{ width:9px; height:9px; border-radius:50%; background:#3a4656; display:block; }
+  .rec.live i{ background:#ff4d2e; animation:blink 1.1s infinite; }
+  @keyframes blink{ 50%{ opacity:.25; } }
+  .frame-wrap{ display:flex; align-items:center; justify-content:center; min-height:240px; }
+  .frame{ position:relative; width:100%; max-width:520px; aspect-ratio:16/9; background:#121922; border:1px solid #26313f; border-radius:10px; overflow:hidden; display:flex; align-items:center; justify-content:center; transition:aspect-ratio .25s, max-width .25s; }
+  .frame.portrait{ max-width:270px; }
+  .frame.square{ max-width:380px; }
+  .frame video{ width:100%; height:100%; object-fit:contain; background:#000; display:block; }
+  .frame .corner{ position:absolute; width:20px; height:20px; border:2.5px solid #5b6b7f; z-index:2; pointer-events:none; }
+  .corner.tl{ top:9px; left:9px; border-right:0; border-bottom:0; border-radius:5px 0 0 0; }
+  .corner.tr{ top:9px; right:9px; border-left:0; border-bottom:0; border-radius:0 5px 0 0; }
+  .corner.bl{ bottom:9px; left:9px; border-right:0; border-top:0; border-radius:0 0 0 5px; }
+  .corner.br{ bottom:9px; right:9px; border-left:0; border-top:0; border-radius:0 0 5px 0; }
+  .frame-idle{ text-align:center; padding:26px 20px; color:#8b98a9; }
+  .frame-idle svg{ width:46px; height:46px; stroke:#5b6b7f; fill:none; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+  .frame-idle b{ display:block; color:#cfd9e6; font-family:var(--display); font-size:16px; margin:10px 0 4px; }
+  .frame-idle p{ margin:0; font-size:13px; font-weight:600; }
+  .scan{ position:absolute; left:0; right:0; height:64px; top:-70px; background:linear-gradient(180deg,transparent,rgba(255,106,61,.13),transparent); animation:scan 3.4s ease-in-out infinite; pointer-events:none; }
+  @keyframes scan{ 0%{ top:-70px; } 55%,100%{ top:110%; } }
+  @media (prefers-reduced-motion: reduce){ .scan,.rec.live i{ animation:none; } }
+  .stage-meta{ display:flex; gap:14px; flex-wrap:wrap; margin-top:13px; font-family:var(--mono); font-size:11.5px; color:#8b98a9; }
+  .stage-actions{ display:flex; gap:8px; flex-wrap:wrap; padding:14px 18px; border-bottom:1px solid var(--line); }
+
+  /* tasks */
+  .tasks{ padding:16px 18px 18px; }
+  .tasks h3{ font-size:16px; }
+  .empty-tasks{ color:var(--muted); font-size:13.5px; font-weight:600; margin:8px 0 0; }
+  .task{ border:1.5px solid var(--line); border-radius:14px; padding:13px; margin-top:11px; background:var(--surface2); }
+  .task-top{ display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+  .task-prompt{ font-size:13.5px; font-weight:700; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .status{ flex:none; font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; padding:4px 10px; border-radius:999px; background:var(--bg2); color:var(--muted); }
+  .status.working{ background:var(--accent-soft); color:var(--accent); }
+  .status.done{ background:var(--teal-soft); color:var(--good); }
+  .status.failed{ background:#fdecea; color:var(--bad); }
+  @media (prefers-color-scheme: dark){ .status.failed{ background:#331714; } }
+  .task-meta{ font-family:var(--mono); font-size:11px; color:var(--muted); margin:7px 0 0; word-break:break-all; line-height:1.7; }
+  .task video{ width:100%; border-radius:10px; margin-top:10px; background:#000; display:block; }
+  .task-actions{ display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; }
+  .progress{ height:6px; border-radius:99px; background:var(--bg2); overflow:hidden; margin-top:11px; }
+  .progress i{ display:block; height:100%; width:38%; border-radius:99px; background:var(--accent); animation:slide 1.5s ease-in-out infinite; }
+  @keyframes slide{ 0%{ margin-left:-38%; } 100%{ margin-left:100%; } }
+  @media (prefers-reduced-motion: reduce){ .progress i{ animation:none; width:100%; } }
+  .task-error{ font-size:13px; font-weight:600; color:var(--bad); margin:9px 0 0; }
+  .lookup{ display:flex; gap:8px; margin-top:14px; }
+  .lookup input{ flex:1; min-width:0; font-family:var(--mono); font-size:12.5px; }
+
+  /* below sections */
+  .section{ margin-top:44px; }
+  .section h2{ font-size:clamp(23px,3.6vw,34px); font-weight:800; }
+  .section .sub{ color:var(--muted); font-weight:600; margin:9px 0 0; max-width:46em; }
+  .cards{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:20px; }
+  @media (max-width:860px){ .cards{ grid-template-columns:1fr; } }
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:20px; }
+  .card .step-no{ width:34px; height:34px; border-radius:11px; background:var(--accent); color:#fff; font-family:var(--display); font-weight:800; display:flex; align-items:center; justify-content:center; font-size:16px; margin-bottom:13px; }
+  .card h3{ font-size:17px; margin-bottom:7px; }
+  .card p{ margin:0; color:var(--muted); font-size:14px; font-weight:550; }
+  .examples{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:20px; }
+  @media (max-width:760px){ .examples{ grid-template-columns:1fr; } }
+  .example{ text-align:left; font:inherit; cursor:pointer; background:var(--surface); border:1.5px solid var(--line); border-radius:var(--radius); padding:18px; color:var(--ink); }
+  .example:hover{ border-color:var(--accent); }
+  .example .ex-tag{ font-size:11px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--accent); }
+  .example b{ display:block; font-family:var(--display); font-size:16.5px; margin:6px 0; }
+  .example p{ margin:0; color:var(--muted); font-size:13.5px; font-weight:550; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .example .use{ display:inline-block; margin-top:12px; font-weight:800; font-size:13px; color:var(--teal); }
+
+  .table-card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; margin-top:20px; }
+  .price-row{ display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:12px; padding:14px 18px; border-top:1px solid var(--line); font-size:14px; align-items:center; }
+  .price-row:first-child{ border-top:0; background:var(--surface2); font-size:12px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
+  .price-row .m{ font-family:var(--mono); font-size:13px; font-weight:600; }
+  .price-row .p{ font-weight:800; }
+  @media (max-width:600px){ .price-row{ grid-template-columns:1fr auto; } .price-row .hide-m{ display:none; } }
+
+  .faq{ margin-top:20px; display:grid; gap:10px; }
+  .faq details{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:4px 18px; }
+  .faq summary{ cursor:pointer; font-weight:800; font-size:15px; padding:13px 0; font-family:var(--display); }
+  .faq details p{ margin:0 0 15px; color:var(--muted); font-weight:550; font-size:14.5px; }
+  .faq code{ font-family:var(--mono); font-size:12.5px; background:var(--surface2); padding:2px 6px; border-radius:6px; }
+
+  footer{ margin-top:52px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:13px; font-weight:600; display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+
+  /* modal + toast */
+  .overlay{ position:fixed; inset:0; background:rgba(8,11,16,.62); display:none; align-items:center; justify-content:center; padding:18px; z-index:50; }
+  .overlay.open{ display:flex; }
+  .modal{ background:var(--surface); color:var(--ink); border-radius:20px; max-width:480px; width:100%; padding:24px; box-shadow:var(--shadow); max-height:88vh; overflow:auto; }
+  .modal h3{ font-size:20px; margin-bottom:10px; }
+  .modal p{ color:var(--muted); font-weight:600; font-size:14.5px; margin:0 0 10px; }
+  .modal .sum-row{ display:flex; justify-content:space-between; gap:14px; padding:9px 0; border-top:1px solid var(--line); font-size:14px; font-weight:700; }
+  .modal .sum-row span:first-child{ color:var(--muted); }
+  .modal-actions{ display:flex; gap:9px; margin-top:18px; }
+  .modal-actions .btn{ flex:1; }
+  .toast{ position:fixed; left:50%; transform:translate(-50%,20px); bottom:calc(22px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); background:var(--ink); color:var(--bg); padding:13px 20px; border-radius:13px; font-weight:800; font-size:14px; opacity:0; pointer-events:none; transition:.22s; z-index:60; max-width:92vw; text-align:center; box-shadow:var(--shadow); }
+  .toast.show{ opacity:1; transform:translate(-50%,0); }
+  .alert{ border:1.5px solid var(--warn); background:var(--accent-soft); border-radius:13px; padding:13px 15px; font-size:13.5px; font-weight:650; margin-top:13px; }
+  .alert b{ display:block; margin-bottom:3px; }
+  .alert .task-actions{ margin-top:9px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="intro">
+    <div>
+      <h1 data-i18n="h1">Make cinematic AI video, <span class="hl">free studio</span> — your own MiniMax key.</h1>
+      <p class="lead" data-i18n="lead">A MiniMax Hailuo-style video tool that costs nothing to use. Describe a scene, add dialogue, voiceover and captions, keep the same character across scenes — then generate with your own API key, straight from your browser to MiniMax. No sign-up here, no markup, no watermark from us.</p>
+      <div class="badges">
+        <span class="badge free"><span class="dot"></span><span data-i18n="badgeFree">Tool is 100% free</span></span>
+        <span class="badge" data-i18n="badgeKey">Bring your own API key</span>
+        <span class="badge" data-i18n="badgeNepali">Nepali dialogue &amp; captions supported</span>
+      </div>
+    </div>
+    <div class="intro-actions">
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button type="button" id="langEn" aria-pressed="true">EN</button>
+        <button type="button" id="langNe" aria-pressed="false">नेपाली</button>
+      </div>
+      <div class="theme-toggle" role="group" aria-label="Theme">
+        <button type="button" id="themeLight" aria-pressed="false" aria-label="Light theme">☀</button>
+        <button type="button" id="themeDark" aria-pressed="false" aria-label="Dark theme">☾</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="studio" id="studio">
+    <!-- ============ CONTROLS ============ -->
+    <section class="panel panel-pad" aria-label="Video studio controls">
+
+      <div class="sec-label"><span data-i18n="mode">1 · Create from</span></div>
+      <div class="tabs" role="tablist" aria-label="Generation mode">
+        <button type="button" class="tab" role="tab" data-mode="text" aria-selected="true">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>
+          <b data-i18n="modeText">Text to video</b><span data-i18n="modeTextSub">Describe it, watch it</span>
+        </button>
+        <button type="button" class="tab" role="tab" data-mode="image" aria-selected="false">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 5-4 3 3 3-2 3 3"/></svg>
+          <b data-i18n="modeImage">Image to video</b><span data-i18n="modeImageSub">Animate a first frame</span>
+        </button>
+        <button type="button" class="tab" role="tab" data-mode="reference" aria-selected="false">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3 2.8-4.5 5.5-4.5S13.7 16 14.5 19"/><path d="M16 5.5a3.2 3.2 0 0 1 0 5.6M17.5 14.7c1.7.6 2.7 2 3.2 4.3"/></svg>
+          <b data-i18n="modeRef">Character reference</b><span data-i18n="modeRefSub">Same face, every scene</span>
+        </button>
+      </div>
+
+      <div id="imageInputs" class="hidden">
+        <div class="two">
+          <div>
+            <label class="f-label" data-i18n="firstFrame">First frame image</label>
+            <div class="drop" id="dropFirst" role="button" tabindex="0">
+              <svg viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4"/><path d="M4 19h16"/></svg>
+              <span data-i18n="dropImg">Tap or drop an image</span>
+            </div>
+            <div class="thumb-row" id="thumbFirst"></div>
+            <label class="f-label"><span data-i18n="orUrl">…or image URL</span> <span class="opt" data-i18n="optional">(optional)</span></label>
+            <input type="url" id="firstUrl" placeholder="https://…" autocomplete="off">
+          </div>
+          <div id="lastFrameCol">
+            <label class="f-label"><span data-i18n="lastFrame">Last frame</span> <span class="opt" data-i18n="h3only">(MiniMax-H3 only, optional)</span></label>
+            <div class="drop" id="dropLast" role="button" tabindex="0">
+              <svg viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4"/><path d="M4 19h16"/></svg>
+              <span data-i18n="dropImg2">Tap or drop an image</span>
+            </div>
+            <div class="thumb-row" id="thumbLast"></div>
+            <label class="f-label"><span data-i18n="orUrl2">…or image URL</span> <span class="opt" data-i18n="optional2">(optional)</span></label>
+            <input type="url" id="lastUrl" placeholder="https://…" autocomplete="off">
+          </div>
+        </div>
+      </div>
+
+      <div id="refInputs" class="hidden">
+        <label class="f-label"><span data-i18n="refImages">Reference images of your character</span> <span class="opt" data-i18n="refHint">(up to 9 · MiniMax-H3)</span></label>
+        <div class="drop" id="dropRefs" role="button" tabindex="0">
+          <svg viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4"/><path d="M4 19h16"/></svg>
+          <span data-i18n="dropRefs">Tap or drop character photos</span>
+        </div>
+        <div class="thumb-row" id="thumbRefs"></div>
+        <label class="f-label"><span data-i18n="refUrl">…or add by image URL</span> <span class="opt" data-i18n="optional3">(optional)</span></label>
+        <div class="key-row">
+          <input type="url" id="refUrl" placeholder="https://…" autocomplete="off" style="font-family:var(--font)">
+          <button type="button" class="btn btn-ghost" id="addRefUrl" data-i18n="add">Add</button>
+        </div>
+      </div>
+      <input type="file" id="filePicker" accept="image/jpeg,image/png,image/webp" class="hidden" aria-hidden="true" tabindex="-1">
+
+      <div class="sec-label"><span data-i18n="model">2 · Model</span><span class="hint" id="modelHint"></span></div>
+      <div class="models" id="modelGrid"></div>
+
+      <div class="sec-label"><span data-i18n="scenes">3 · Your scene</span><span class="hint" data-i18n="scenesHint">Add scenes to build a short film</span></div>
+      <div id="sceneList"></div>
+      <button type="button" class="btn btn-ghost btn-small" id="addScene">+ <span data-i18n="addScene">Add another scene</span></button>
+
+      <label class="f-label" data-i18n="camera">Camera moves — tap to insert</label>
+      <div class="chips" id="cameraChips"></div>
+
+      <label class="f-label" data-i18n="style">Style</label>
+      <div class="chips" id="styleChips"></div>
+
+      <div class="sec-label"><span data-i18n="soundText">4 · Dialogue, voiceover &amp; captions</span><span class="hint" data-i18n="optional4">optional</span></div>
+      <div class="two">
+        <div>
+          <label class="f-label" data-i18n="speaker">Who speaks?</label>
+          <input type="text" id="speaker" data-i18n-ph="speakerPh" placeholder="e.g. The police officer">
+        </div>
+        <div>
+          <label class="f-label" data-i18n="dialogue">Their exact line</label>
+          <input type="text" id="dialogue" data-i18n-ph="dialoguePh" placeholder="“आफ्नो घरको आँगनमा फोहोर फाल्नुहुन्छ?”">
+        </div>
+      </div>
+      <label class="f-label" data-i18n="voiceover">Voiceover (separate narrator voice)</label>
+      <input type="text" id="voiceover" data-i18n-ph="voiceoverPh" placeholder="“सडक हामी सबैको साझा घर हो।”">
+      <label class="f-label"><span data-i18n="continuity">Continuity lock</span> <span class="opt" data-i18n="continuityHint">— same character, clothes &amp; place in every scene</span></label>
+      <textarea id="continuity" style="min-height:64px" data-i18n-ph="continuityPh" placeholder="e.g. Same 40-year-old Nepali police officer in the same uniform, same street in Tokha, same daylight in every scene."></textarea>
+      <div class="toggle-row" style="margin-top:14px">
+        <button type="button" class="toggle" id="captionsToggle" aria-pressed="false"><span class="sw"></span><span data-i18n="captions">Burn in captions</span></button>
+        <button type="button" class="toggle" id="audioToggle" aria-pressed="true"><span class="sw"></span><span data-i18n="genAudio">Generate audio</span></button>
+        <button type="button" class="toggle hidden" id="optimizerToggle" aria-pressed="true"><span class="sw"></span><span data-i18n="optimizer">Prompt optimizer</span></button>
+      </div>
+
+      <div class="sec-label"><span data-i18n="format">5 · Format</span></div>
+      <div class="settings-grid">
+        <div id="ratioCol">
+          <label class="f-label" style="margin-top:0" data-i18n="ratio">Aspect ratio</label>
+          <div class="pills" id="ratioPills"></div>
+        </div>
+        <div>
+          <label class="f-label" style="margin-top:0" data-i18n="resolution">Resolution</label>
+          <div class="pills" id="resPills"></div>
+        </div>
+      </div>
+      <label class="f-label"><span data-i18n="duration">Duration per scene</span> — <span class="dur-val" id="durVal">6s</span></label>
+      <div id="durPills" class="pills"></div>
+      <input type="range" id="durRange" min="4" max="15" step="1" value="6" aria-label="Duration in seconds">
+
+      <div class="sec-label"><span data-i18n="yourKey">6 · Your MiniMax API key</span><a href="https://platform.minimax.io/docs/guides/video-generation" target="_blank" rel="noopener" data-i18n="getKey">How to get a key →</a></div>
+      <div class="key-box">
+        <div class="key-row">
+          <input type="password" id="apiKey" placeholder="Paste your MiniMax API key (sk-…)" autocomplete="off" spellcheck="false" aria-label="MiniMax API key">
+          <button type="button" class="btn btn-ghost" id="toggleKey" aria-label="Show or hide key">Show</button>
+          <button type="button" class="btn btn-ghost hidden" id="clearKey">Clear</button>
+        </div>
+        <p class="privacy-note" data-i18n="keyNote">Your key stays in this tab's memory only — it is never stored, never sent to us, and goes only to MiniMax when you generate. Closing the tab erases it.</p>
+        <details class="adv">
+          <summary data-i18n="adv">Advanced: region &amp; proxy</summary>
+          <label class="f-label" data-i18n="region">MiniMax region</label>
+          <select id="region">
+            <option value="https://api.minimax.io">Global — api.minimax.io</option>
+            <option value="https://api.minimaxi.com">China — api.minimaxi.com</option>
+          </select>
+          <label class="f-label"><span data-i18n="proxy">Custom API base / proxy URL</span> <span class="opt" data-i18n="proxyHint">(optional — if your browser blocks direct calls)</span></label>
+          <input type="url" id="proxyUrl" placeholder="https://your-proxy.example.com" autocomplete="off">
+        </details>
+      </div>
+
+      <div class="gen-bar">
+        <div class="cost-line">
+          <div>
+            <div class="est" id="costEst">≈ $0.48</div>
+            <div style="font-size:12.5px;color:var(--muted);font-weight:650" id="costDetail"></div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-small" id="copyCurl" data-i18n="copyCurl">Copy as cURL</button>
+        </div>
+        <button type="button" class="btn btn-generate" id="generateBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 14 8-14 8z"/></svg>
+          <span data-i18n="generate">Generate video</span>
+        </button>
+        <p class="gen-sub" data-i18n="genSub">Free tool — you only pay MiniMax's own generation price on your key. Nothing is charged by this site.</p>
+        <div id="genAlert"></div>
+        <details class="final-prompt">
+          <summary data-i18n="finalPrompt">Preview the exact prompt sent to MiniMax</summary>
+          <pre id="finalPromptText"></pre>
+          <button type="button" class="btn btn-ghost btn-small" id="copyPrompt" data-i18n="copyPrompt">Copy prompt</button>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============ PREVIEW + QUEUE ============ -->
+    <section class="panel sticky" aria-label="Preview and your videos">
+      <div class="stage">
+        <div class="stage-head">
+          <span data-i18n="preview">Preview</span>
+          <span class="rec" id="recBadge"><i></i><span id="recText">READY</span></span>
+        </div>
+        <div class="frame-wrap">
+          <div class="frame" id="frame">
+            <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+            <div class="scan" id="scanFx"></div>
+            <div class="frame-idle" id="frameIdle">
+              <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>
+              <b data-i18n="idleTitle">Your video will appear here</b>
+              <p data-i18n="idleSub">Write a scene, paste your key, press Generate.</p>
+            </div>
+            <video id="previewVideo" class="hidden" controls playsinline></video>
+          </div>
+        </div>
+        <div class="stage-meta" id="stageMeta"></div>
+      </div>
+      <div class="stage-actions hidden" id="stageActions">
+        <a class="btn btn-ghost btn-small" id="dlBtn" href="#" target="_blank" rel="noopener" download data-i18n="download">Download MP4</a>
+        <button type="button" class="btn btn-ghost btn-small" id="copyUrlBtn" data-i18n="copyUrl">Copy video URL</button>
+        <span style="font-size:12px;color:var(--muted);font-weight:650;align-self:center" data-i18n="dlNote">Download soon — MiniMax links expire.</span>
+      </div>
+      <div class="tasks">
+        <h3 data-i18n="yourVideos">Your videos this session</h3>
+        <p class="empty-tasks" id="emptyTasks" data-i18n="emptyTasks">Nothing generated yet. Tasks you start will show here with live status.</p>
+        <div id="taskList"></div>
+        <label class="f-label" style="margin-top:18px"><span data-i18n="lookup">Already have a task ID?</span> <span class="opt" data-i18n="lookupHint">Check it with your key</span></label>
+        <div class="lookup">
+          <input type="text" id="lookupId" placeholder="Task ID, e.g. 424010985738629" autocomplete="off" spellcheck="false">
+          <select id="lookupFamily" style="width:auto" aria-label="API family">
+            <option value="v2">H3 (v2)</option>
+            <option value="v1">Hailuo (v1)</option>
+          </select>
+          <button type="button" class="btn btn-ghost" id="lookupBtn" data-i18n="check">Check</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ EXAMPLES ============ -->
+  <section class="section">
+    <h2 data-i18n="exTitle">Start from an example</h2>
+    <p class="sub" data-i18n="exSub">Tap one to load it into the studio — then make it yours. Dialogue, voiceover and captions are filled in for you.</p>
+    <div class="examples" id="exampleGrid"></div>
+  </section>
+
+  <!-- ============ GET A KEY ============ -->
+  <section class="section">
+    <h2 data-i18n="keyTitle">Get your free-to-create MiniMax key</h2>
+    <p class="sub" data-i18n="keySub">This studio is free forever. Generation itself runs on MiniMax's computers, so it is billed to your own MiniMax account — usually a few cents per clip, with no markup from us.</p>
+    <div class="cards">
+      <div class="card">
+        <div class="step-no">1</div>
+        <h3 data-i18n="step1t">Create a MiniMax account</h3>
+        <p data-i18n="step1p">Register on the MiniMax API platform (email, Google or GitHub). Creating the account and the key is free.</p>
+        <p style="margin-top:10px"><a href="https://platform.minimax.io/docs/guides/video-generation" target="_blank" rel="noopener" data-i18n="step1a">MiniMax video guide →</a></p>
+      </div>
+      <div class="card">
+        <div class="step-no">2</div>
+        <h3 data-i18n="step2t">Create an API key &amp; add balance</h3>
+        <p data-i18n="step2p">In Account Management → API Keys, create a pay-as-you-go secret key, then top up a small balance. A 6-second clip typically costs well under a dollar.</p>
+        <p style="margin-top:10px"><a href="https://platform.minimax.io/docs/api-reference/video-generation-t2v" target="_blank" rel="noopener" data-i18n="step2a">API reference →</a></p>
+      </div>
+      <div class="card">
+        <div class="step-no">3</div>
+        <h3 data-i18n="step3t">Paste it above &amp; generate</h3>
+        <p data-i18n="step3p">Your key never leaves your browser except to MiniMax itself. It is kept in memory only, so paste it again next visit — that is deliberate, for your safety.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PRICING ============ -->
+  <section class="section">
+    <h2 data-i18n="priceTitle">What generation costs</h2>
+    <p class="sub" data-i18n="priceSub">Rough MiniMax list prices used for the estimate in the studio. MiniMax sets the final price — check your MiniMax account for exact billing. This site adds nothing on top.</p>
+    <div class="table-card" id="priceTable"></div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="section">
+    <h2 data-i18n="faqTitle">Questions</h2>
+    <div class="faq">
+      <details>
+        <summary data-i18n="faq1q">Is this really free?</summary>
+        <p data-i18n="faq1a">The studio — prompt builder, scene planner, dialogue / voiceover / caption helpers, camera controls and cost estimator — is completely free, with no account and no watermark from us. The one thing nobody can give away free is the GPU time that renders video, so generation is billed by MiniMax to your own key, typically a few cents per clip. Anyone promising unlimited free MiniMax generation is hiding a limit somewhere.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq2q">Where does my API key go?</summary>
+        <p data-i18n="faq2a">Nowhere except MiniMax. This page has no server and no database: your key is held in this tab's memory, sent only in the Authorization header to api.minimax.io (or your own proxy, if you set one), and erased when you close the tab. It is never saved to storage. Use the Clear button any time.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq3q">Generation failed with a network / CORS error. What now?</summary>
+        <p data-i18n="faq3a">Some browsers or networks block direct calls from a web page to the MiniMax API. You have three options: (1) try again — it may be a temporary network issue; (2) set a custom API base / proxy URL under Advanced, if you run a small proxy that forwards to MiniMax; (3) use “Copy as cURL” to run the exact same request from your own computer, then paste the returned task ID into “Already have a task ID?” to fetch the result here.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq4q">How do I keep the same character in every scene?</summary>
+        <p data-i18n="faq4a">Three tools, best combined: use Character reference mode with clear photos of the character (MiniMax-H3), write a Continuity lock describing the same face, age, clothes and place, and add your scenes in one multi-scene film so the same settings apply to all of them. For dialogue scenes, name who speaks and give the exact line — the studio adds “only the speaker's mouth moves” automatically.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq5q">Can it speak Nepali with captions?</summary>
+        <p data-i18n="faq5a">Yes — write the dialogue and voiceover in Nepali (Devanagari works well), turn on “Burn in captions”, and pick MiniMax-H3 with Generate audio on for native sound. Keep lines short for a 6–10 second scene, and use a separate voiceover line for narration so it does not sound like an on-screen character.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq6q">How long does a video take, and how long is the download link valid?</summary>
+        <p data-i18n="faq6a">Usually one to a few minutes per scene — the studio polls MiniMax every few seconds and shows live status, so keep the tab open. Download your MP4 as soon as it is ready: MiniMax download links expire (about an hour on the Hailuo API), after which you would need to generate again.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq7q">Which model should I pick?</summary>
+        <p data-i18n="faq7a">MiniMax-H3 for best quality, sound, character reference and up to 15 seconds. MiniMax-H3-Lite or Hailuo-2.3-Fast for cheap drafts while you tune a prompt, then re-generate the keeper on H3. Hailuo 2.3 / 02 are the older fixed 6/10-second models and do not support reference images or aspect-ratio choice.</p>
+      </details>
+    </div>
+  </section>
+
+  <footer>
+    <span data-i18n="foot1">Free AI video studio · bring your own MiniMax key · your key is kept in this tab's memory and sent only to MiniMax when you generate</span>
+    <span data-i18n="foot2">Independent tool, not affiliated with MiniMax. MiniMax and Hailuo are trademarks of their owners.</span>
+  </footer>
+</div>
+
+<div class="overlay" id="confirmOverlay" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal">
+    <h3 id="confirmTitle" data-i18n="confirmTitle">Generate with your key?</h3>
+    <p data-i18n="confirmP">This will submit the task(s) to MiniMax and charge your MiniMax balance. This site charges nothing.</p>
+    <div id="confirmSummary"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="confirmCancel" data-i18n="cancel">Cancel</button>
+      <button type="button" class="btn" id="confirmGo" style="background:var(--accent);color:#fff" data-i18n="confirmGo">Yes, generate</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var $$ = function(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); };
+
+/* ---------- i18n (key UI strings) ---------- */
+var I18N = {
+  ne: {
+    h1:'सिनेमाटिक AI भिडियो बनाउनुहोस्, <span class="hl">निःशुल्क स्टुडियो</span> — आफ्नै MiniMax key बाट।',
+    lead:'MiniMax Hailuo जस्तै भिडियो उपकरण, प्रयोग गर्न पूरै निःशुल्क। दृश्य वर्णन गर्नुहोस्, संवाद, भ्वाइसओभर र caption थप्नुहोस्, हरेक दृश्यमा उही पात्र राख्नुहोस् — अनि आफ्नै API key बाट सिधै ब्राउजरबाट MiniMax मा generate गर्नुहोस्। यहाँ sign-up छैन, थप शुल्क छैन।',
+    badgeFree:'उपकरण १००% निःशुल्क', badgeKey:'आफ्नै API key ल्याउनुहोस्', badgeNepali:'नेपाली संवाद र caption चल्छ',
+    mode:'१ · केबाट बनाउने', modeText:'Text बाट भिडियो', modeTextSub:'वर्णन गर्नुहोस्, हेर्नुहोस्',
+    modeImage:'Image बाट भिडियो', modeImageSub:'पहिलो फ्रेम चलाउनुहोस्', modeRef:'पात्र reference', modeRefSub:'हरेक दृश्यमा उही अनुहार',
+    firstFrame:'पहिलो फ्रेमको तस्बिर', lastFrame:'अन्तिम फ्रेम', h3only:'(MiniMax-H3 मात्र, ऐच्छिक)',
+    dropImg:'तस्बिर छान्नुहोस् वा तान्नुहोस्', dropImg2:'तस्बिर छान्नुहोस् वा तान्नुहोस्', orUrl:'…वा तस्बिरको URL', orUrl2:'…वा तस्बिरको URL',
+    optional:'(ऐच्छिक)', optional2:'(ऐच्छिक)', optional3:'(ऐच्छिक)', optional4:'ऐच्छिक',
+    refImages:'पात्रका reference तस्बिरहरू', refHint:'(९ वटासम्म · MiniMax-H3)', dropRefs:'पात्रका फोटो छान्नुहोस् वा तान्नुहोस्',
+    refUrl:'…वा URL बाट थप्नुहोस्', add:'थप्नुहोस्',
+    model:'२ · मोडेल', scenes:'३ · तपाईंको दृश्य', scenesHint:'छोटो फिल्मका लागि दृश्य थप्नुहोस्', addScene:'अर्को दृश्य थप्नुहोस्',
+    camera:'क्यामेरा चाल — थिचेर राख्नुहोस्', style:'शैली',
+    soundText:'४ · संवाद, भ्वाइसओभर र caption', speaker:'को बोल्छ?', speakerPh:'जस्तै: प्रहरी अधिकारी',
+    dialogue:'उनको ठ्याक्कै लाइन', dialoguePh:'“आफ्नो घरको आँगनमा फोहोर फाल्नुहुन्छ?”',
+    voiceover:'भ्वाइसओभर (छुट्टै narrator आवाज)', voiceoverPh:'“सडक हामी सबैको साझा घर हो।”',
+    continuity:'Continuity lock', continuityHint:'— हरेक दृश्यमा उही पात्र, लुगा र ठाउँ',
+    continuityPh:'जस्तै: उही ४० वर्षे नेपाली प्रहरी, उही पोसाक, टोखाको उही सडक, हरेक दृश्यमा उही उज्यालो।',
+    captions:'Caption राख्नुहोस्', genAudio:'आवाज generate गर्नुहोस्', optimizer:'Prompt optimizer',
+    format:'५ · Format', ratio:'Aspect ratio', resolution:'Resolution', duration:'प्रति दृश्य अवधि',
+    yourKey:'६ · तपाईंको MiniMax API key', getKey:'Key कसरी पाउने →',
+    keyNote:'तपाईंको key यो tab को memory मा मात्र रहन्छ — कहिल्यै store हुँदैन, हामीलाई पठाइँदैन, generate गर्दा MiniMax लाई मात्र जान्छ। Tab बन्द गरे मेटिन्छ।',
+    adv:'Advanced: region र proxy', region:'MiniMax region', proxy:'Custom API base / proxy URL', proxyHint:'(ऐच्छिक — ब्राउजरले सिधा call रोक्यो भने)',
+    copyCurl:'cURL copy गर्नुहोस्', generate:'भिडियो generate गर्नुहोस्',
+    genSub:'उपकरण निःशुल्क — तपाईंले आफ्नो key मा MiniMax को आफ्नै मूल्य मात्र तिर्नुहुन्छ। यो site ले केही लिँदैन।',
+    finalPrompt:'MiniMax लाई पठाइने ठ्याक्कै prompt हेर्नुहोस्', copyPrompt:'Prompt copy गर्नुहोस्',
+    preview:'Preview', idleTitle:'तपाईंको भिडियो यहाँ देखिन्छ', idleSub:'दृश्य लेख्नुहोस्, key राख्नुहोस्, Generate थिच्नुहोस्।',
+    download:'MP4 download', copyUrl:'भिडियो URL copy', dlNote:'छिटो download गर्नुहोस् — MiniMax link expire हुन्छ।',
+    yourVideos:'यो session का तपाईंका भिडियो', emptyTasks:'अझै केही generate भएको छैन। सुरु गरेका task यहाँ live status सहित देखिन्छन्।',
+    lookup:'Task ID पहिल्यै छ?', lookupHint:'आफ्नो key बाट जाँच्नुहोस्', check:'जाँच्नुहोस्',
+    exTitle:'उदाहरणबाट सुरु गर्नुहोस्', exSub:'एउटा थिचेर studio मा लोड गर्नुहोस् — अनि आफ्नो बनाउनुहोस्। संवाद, भ्वाइसओभर र caption भरिदिइएको छ।',
+    keyTitle:'MiniMax key निःशुल्क बनाउनुहोस्',
+    keySub:'यो studio सधैं निःशुल्क छ। Generate भने MiniMax का computer मा चल्छ, त्यसैले तपाईंको आफ्नै MiniMax account मा bill हुन्छ — सामान्यतया प्रति clip केही cent, हाम्रो थप शुल्क बिना।',
+    step1t:'MiniMax account बनाउनुहोस्', step1p:'MiniMax API platform मा register गर्नुहोस् (email, Google वा GitHub)। Account र key बनाउन निःशुल्क छ।', step1a:'MiniMax भिडियो guide →',
+    step2t:'API key बनाउनुहोस् र balance थप्नुहोस्', step2p:'Account Management → API Keys मा pay-as-you-go secret key बनाउनुहोस्, अनि सानो balance top up गर्नुहोस्। ६ सेकेन्डको clip सामान्यतया एक डलरभन्दा धेरै कम पर्छ।', step2a:'API reference →',
+    step3t:'माथि paste गरेर generate गर्नुहोस्', step3p:'तपाईंको key ब्राउजरबाट MiniMax बाहेक कतै जाँदैन। Memory मा मात्र रहन्छ, त्यसैले अर्को पटक फेरि paste गर्नुपर्छ — तपाईंको सुरक्षाका लागि जानाजान यस्तो गरिएको हो।',
+    priceTitle:'Generate गर्दा कति लाग्छ',
+    priceSub:'Studio को अनुमानमा प्रयोग भएका MiniMax का करिब list price। अन्तिम मूल्य MiniMax ले तय गर्छ — ठ्याक्कै billing का लागि आफ्नो MiniMax account हेर्नुहोस्। यो site ले माथि केही थप्दैन।',
+    faqTitle:'प्रश्नहरू',
+    confirmTitle:'आफ्नो key बाट generate गर्ने?', confirmP:'यसले task MiniMax मा पठाउँछ र तपाईंको MiniMax balance बाट काट्छ। यो site ले केही लिँदैन।',
+    cancel:'रद्द गर्नुहोस्', confirmGo:'हो, generate गर्नुहोस्',
+    foot1:'निःशुल्क AI भिडियो studio · आफ्नै MiniMax key ल्याउनुहोस् · key यो tab को memory मा रहन्छ र generate गर्दा MiniMax लाई मात्र पठाइन्छ',
+    foot2:'स्वतन्त्र उपकरण, MiniMax सँग सम्बन्धित छैन। MiniMax र Hailuo तिनका मालिकका trademark हुन्।'
+  }
+};
+var enCache = {};
+$$("[data-i18n]").forEach(function(el){ enCache[el.getAttribute("data-i18n")] = el.innerHTML; });
+$$("[data-i18n-ph]").forEach(function(el){ enCache["ph:"+el.getAttribute("data-i18n-ph")] = el.getAttribute("placeholder")||""; });
+var lang = "en";
+function setLang(next){
+  lang = next;
+  $("langEn").setAttribute("aria-pressed", next==="en" ? "true":"false");
+  $("langNe").setAttribute("aria-pressed", next==="ne" ? "true":"false");
+  document.documentElement.lang = next==="ne" ? "ne" : "en";
+  $$("[data-i18n]").forEach(function(el){
+    var k = el.getAttribute("data-i18n");
+    el.innerHTML = (next==="ne" && I18N.ne[k]) ? I18N.ne[k] : (enCache[k]||el.innerHTML);
+  });
+  $$("[data-i18n-ph]").forEach(function(el){
+    var k = el.getAttribute("data-i18n-ph");
+    el.setAttribute("placeholder", (next==="ne" && I18N.ne[k]) ? I18N.ne[k] : (enCache["ph:"+k]||""));
+  });
+  renderScenes(false); updateCost(); renderFinalPrompt();
+}
+$("langEn").addEventListener("click", function(){ setLang("en"); });
+$("langNe").addEventListener("click", function(){ setLang("ne"); });
+
+/* theme */
+function setTheme(t){
+  if(t){ document.documentElement.setAttribute("data-theme", t); }
+  $("themeLight").setAttribute("aria-pressed", t==="light" ? "true":"false");
+  $("themeDark").setAttribute("aria-pressed", t==="dark" ? "true":"false");
+}
+$("themeLight").addEventListener("click", function(){ setTheme("light"); });
+$("themeDark").addEventListener("click", function(){ setTheme("dark"); });
+
+/* ---------- catalog ---------- */
+var MODELS = [
+  { id:"MiniMax-H3", family:"v2", tag:"Best quality", desc:"Sound, character reference, up to 15s, up to 2K.",
+    resolutions:["480P","768P","2K"], durMin:4, durMax:15, rates:{"768P":0.08,"2K":0.13}, modes:["text","image","reference"] },
+  { id:"MiniMax-H3-Lite", family:"v2", tag:"Cheapest H3", desc:"Half-price H3 for drafts and iteration.",
+    resolutions:["480P","768P"], durMin:4, durMax:15, rates:{"768P":0.04}, modes:["text","image","reference"] },
+  { id:"MiniMax-H3-Highspeed", family:"v2", tag:"Fast H3", desc:"Faster H3 generation, reference support.",
+    resolutions:["480P","768P"], durMin:4, durMax:15, rates:{"768P":0.06}, modes:["text","image","reference"] },
+  { id:"MiniMax-H3-Max", family:"v2", tag:"Fast + 1080P", desc:"Fast variant with 1080P output, 5–15s.",
+    resolutions:["480P","768P","1080P"], durMin:5, durMax:15, rates:{"480P":0.05,"768P":0.08}, modes:["text","image","reference"] },
+  { id:"MiniMax-Hailuo-2.3", family:"v1", tag:"Hailuo", desc:"Fixed 6/10s clips, camera commands, no reference.",
+    resolutions:["768P","1080P"], durations:[6,10], rates:{"768P":{6:0.28,10:0.53},"1080P":{6:0.53}}, modes:["text","image"] },
+  { id:"MiniMax-Hailuo-2.3-Fast", family:"v1", tag:"Cheap draft", desc:"Image-to-video only, lowest Hailuo price.",
+    resolutions:["768P","1080P"], durations:[6,10], rates:{"768P":{6:0.19,10:0.29},"1080P":{6:0.35}}, modes:["image"] },
+  { id:"MiniMax-Hailuo-02", family:"v1", tag:"Hailuo", desc:"Older Hailuo with a cheap 512P draft option.",
+    resolutions:["512P","768P","1080P"], durations:[6,10], rates:{"512P":{6:0.08,10:0.13},"768P":{6:0.27,10:0.53},"1080P":{6:0.53}}, modes:["text","image"] }
+];
+var CAMERA = ["[Push in]","[Pull out]","[Pan left]","[Pan right]","[Truck left]","[Truck right]","[Pedestal up]","[Pedestal down]","[Tilt up]","[Tilt down]","[Zoom in]","[Zoom out]","[Tracking shot]","[Static shot]","[Shake]"];
+var STYLES = [
+  { name:"Cinematic film", suffix:"Cinematic film look, natural light, shallow depth of field, realistic skin and facial expressions." },
+  { name:"Social awareness", suffix:"Realistic social-awareness short film, serious and inspiring tone, natural Nepali setting and people, documentary realism." },
+  { name:"Product ad", suffix:"Clean commercial product film, studio lighting, smooth hero shots, premium advertising look." },
+  { name:"Nature / travel", suffix:"Breathtaking nature cinematography, golden-hour light, rich colour, slow majestic movement." },
+  { name:"Anime", suffix:"High-quality anime style, expressive characters, vibrant colour, smooth animation." },
+  { name:"Realistic people", suffix:"Photorealistic people, natural facial expressions, true-to-life dialogue delivery and lip movement." }
+];
+var RATIOS = ["16:9","9:16","1:1","4:3","3:4","21:9"];
+
+var state = {
+  mode:"text", model:MODELS[0], ratio:"16:9", resolution:"768P", duration:6,
+  style:null, captions:false, audio:true, optimizer:true,
+  scenes:[""], firstImage:null, lastImage:null, refImages:[], tasks:[], selectedTask:null
+};
+var lastSceneFocus = 0;
+
+/* ---------- toast ---------- */
+var toastTimer = null;
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 3200);
+}
+function copyText(text, okMsg){
+  function done(){ toast(okMsg || "Copied."); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea"); ta.value = text; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }catch(e){ toast("Copy failed — select and copy manually."); }
+    document.body.removeChild(ta);
+  }
+}
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+/* ---------- scenes ---------- */
+function scenePlaceholder(i){
+  if(lang==="ne") return "दृश्य " + (i+1) + " वर्णन गर्नुहोस् — को छ, कहाँ छ, के हुन्छ, क्यामेरा कसरी चल्छ…";
+  return "Describe scene " + (i+1) + " — who is there, where, what happens, how the camera moves…";
+}
+function renderScenes(keepFocus){
+  var list = $("sceneList"); list.innerHTML = "";
+  state.scenes.forEach(function(text, i){
+    var div = document.createElement("div"); div.className = "scene";
+    var head = document.createElement("div"); head.className = "scene-head";
+    head.innerHTML = "<b><span class='scene-no'>" + (i+1) + "</span>" + (lang==="ne" ? "दृश्य " : "Scene ") + (i+1) + "</b>";
+    var right = document.createElement("span"); right.className = "char-count"; right.id = "charCount"+i;
+    head.appendChild(right);
+    if(state.scenes.length > 1){
+      var rm = document.createElement("button"); rm.type="button"; rm.className="icon-btn"; rm.textContent="×";
+      rm.setAttribute("aria-label","Remove scene "+(i+1));
+      rm.addEventListener("click", function(){ state.scenes.splice(i,1); renderScenes(false); updateAll(); });
+      head.appendChild(rm);
+    }
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.placeholder = scenePlaceholder(i);
+    ta.setAttribute("aria-label","Scene "+(i+1)+" prompt");
+    ta.addEventListener("input", function(){ state.scenes[i] = ta.value; updateCharCounts(); renderFinalPrompt(); });
+    ta.addEventListener("focus", function(){ lastSceneFocus = i; });
+    div.appendChild(head); div.appendChild(ta); list.appendChild(div);
+    if(keepFocus && i === state.scenes.length-1){ ta.focus(); }
+  });
+  updateCharCounts();
+}
+function promptLimit(){ return state.model.family === "v1" ? 2000 : 7000; }
+function updateCharCounts(){
+  state.scenes.forEach(function(_, i){
+    var el = $("charCount"+i); if(!el) return;
+    var len = buildPrompt(i).length, lim = promptLimit();
+    el.textContent = len + " / " + lim;
+    el.classList.toggle("over", len > lim);
+  });
+}
+$("addScene").addEventListener("click", function(){
+  if(state.scenes.length >= 8){ toast("Up to 8 scenes per film."); return; }
+  state.scenes.push(""); renderScenes(true); updateAll();
+});
+
+/* ---------- prompt building ---------- */
+function buildPrompt(i){
+  var parts = [];
+  var scene = (state.scenes[i]||"").trim();
+  if(scene) parts.push(scene);
+  var continuity = $("continuity").value.trim();
+  if(continuity) parts.push("Continuity lock — keep exactly the same in every scene: " + continuity);
+  if(state.mode === "reference" && state.refImages.length){
+    parts.push("Keep the referenced character's face, age, hair and identity exactly consistent throughout the video.");
+  }
+  var speaker = $("speaker").value.trim(), dialogue = $("dialogue").value.trim();
+  if(dialogue){
+    parts.push("Dialogue — " + (speaker || "the main character") + " says exactly: \"" + dialogue + "\" Only the speaker's mouth moves; everyone else stays silent with natural reactions. Real, natural spoken delivery in the same language as the line.");
+  }
+  var vo = $("voiceover").value.trim();
+  if(vo){
+    parts.push("Voiceover — a separate narrator voice (deep, clear and serious, different from every on-screen character) says: \"" + vo + "\"");
+  }
+  if(state.captions){
+    parts.push("Burn in clear captions at the bottom of the frame for every spoken line, in the same language and script as the dialogue" + (vo ? " and voiceover" : "") + ", timed to the speech.");
+  }
+  if(state.style) parts.push(state.style.suffix);
+  return parts.join("\n");
+}
+function renderFinalPrompt(){
+  var out = state.scenes.map(function(_, i){
+    return (state.scenes.length>1 ? "— Scene "+(i+1)+" —\n" : "") + (buildPrompt(i) || "(write a scene above)");
+  }).join("\n\n");
+  $("finalPromptText").textContent = out;
+  updateCharCounts();
+}
+["speaker","dialogue","voiceover","continuity"].forEach(function(id){
+  $(id).addEventListener("input", renderFinalPrompt);
+});
+$("copyPrompt").addEventListener("click", function(){
+  copyText(state.scenes.map(function(_,i){ return buildPrompt(i); }).join("\n\n"), "Prompt copied.");
+});
+
+/* ---------- chips ---------- */
+CAMERA.forEach(function(cmd){
+  var b = document.createElement("button"); b.type="button"; b.className="chip mono"; b.textContent = cmd;
+  b.addEventListener("click", function(){
+    var tas = $$("#sceneList textarea"); var ta = tas[Math.min(lastSceneFocus, tas.length-1)];
+    if(!ta) return;
+    var start = ta.selectionStart || ta.value.length, end = ta.selectionEnd || ta.value.length;
+    var insert = (start>0 && ta.value[start-1] !== " " ? " " : "") + cmd + " ";
+    ta.value = ta.value.slice(0,start) + insert + ta.value.slice(end);
+    state.scenes[Array.prototype.indexOf.call(tas, ta)] = ta.value;
+    ta.focus(); ta.selectionStart = ta.selectionEnd = start + insert.length;
+    renderFinalPrompt();
+  });
+  $("cameraChips").appendChild(b);
+});
+STYLES.forEach(function(st){
+  var b = document.createElement("button"); b.type="button"; b.className="chip"; b.textContent = st.name;
+  b.setAttribute("aria-pressed","false");
+  b.addEventListener("click", function(){
+    var was = state.style === st;
+    state.style = was ? null : st;
+    $$("#styleChips .chip").forEach(function(c){ c.setAttribute("aria-pressed","false"); });
+    if(!was) b.setAttribute("aria-pressed","true");
+    renderFinalPrompt();
+  });
+  $("styleChips").appendChild(b);
+});
+
+/* ---------- toggles ---------- */
+function wireToggle(id, key, after){
+  $(id).addEventListener("click", function(){
+    state[key] = !state[key];
+    $(id).setAttribute("aria-pressed", state[key] ? "true":"false");
+    if(after) after();
+  });
+}
+wireToggle("captionsToggle","captions", renderFinalPrompt);
+wireToggle("audioToggle","audio");
+wireToggle("optimizerToggle","optimizer");
+
+/* ---------- mode + model ---------- */
+function renderModels(){
+  var grid = $("modelGrid"); grid.innerHTML = "";
+  MODELS.forEach(function(m){
+    var b = document.createElement("button"); b.type="button"; b.className="model";
+    b.setAttribute("aria-pressed", state.model.id===m.id ? "true":"false");
+    var ok = m.modes.indexOf(state.mode) !== -1;
+    b.disabled = !ok;
+    b.innerHTML = "<span class='tag'>"+esc(m.tag)+"</span><b>"+esc(m.id)+"</b><span class='desc'>"+esc(m.desc)+(ok?"":" Not available in this mode.")+"</span>";
+    b.addEventListener("click", function(){ selectModel(m); });
+    grid.appendChild(b);
+  });
+  $("modelHint").textContent = state.model.family==="v2" ? "H3 API (v2) · native audio" : "Hailuo API (v1) · fixed 6/10s";
+}
+function selectModel(m){
+  state.model = m;
+  if(m.resolutions.indexOf(state.resolution) === -1) state.resolution = m.resolutions.indexOf("768P")!==-1 ? "768P" : m.resolutions[0];
+  normalizeDuration();
+  renderModels(); renderFormat(); updateAll();
+}
+function normalizeDuration(){
+  var m = state.model;
+  if(m.family==="v1"){
+    if(m.durations.indexOf(state.duration)===-1) state.duration = 6;
+    if(state.resolution==="1080P") state.duration = 6;
+  } else {
+    state.duration = Math.max(m.durMin, Math.min(m.durMax, state.duration));
+  }
+}
+$$(".tab").forEach(function(tab){
+  tab.addEventListener("click", function(){
+    state.mode = tab.getAttribute("data-mode");
+    $$(".tab").forEach(function(t){ t.setAttribute("aria-selected", t===tab ? "true":"false"); });
+    $("imageInputs").classList.toggle("hidden", state.mode!=="image");
+    $("refInputs").classList.toggle("hidden", state.mode!=="reference");
+    if(state.model.modes.indexOf(state.mode)===-1){
+      var next = MODELS.filter(function(m){ return m.modes.indexOf(state.mode)!==-1; })[0];
+      toast(state.model.id + " doesn't support this mode — switched to " + next.id + ".");
+      state.model = next;
+      if(next.resolutions.indexOf(state.resolution)===-1) state.resolution = "768P";
+      normalizeDuration();
+    }
+    renderModels(); renderFormat(); updateAll();
+  });
+});
+
+/* ---------- format controls ---------- */
+function ratioBox(r){
+  var p = r.split(":"), w = +p[0], h = +p[1], max = 26;
+  var bw = w>=h ? max : Math.round(max*w/h), bh = h>=w ? max : Math.round(max*h/w);
+  return "<span class='ratio-box' style='width:"+bw+"px;height:"+bh+"px'></span>";
+}
+function renderFormat(){
+  var m = state.model, isV2 = m.family==="v2";
+  $("ratioCol").style.display = isV2 ? "" : "none";
+  $("audioToggle").classList.toggle("hidden", !isV2);
+  $("optimizerToggle").classList.toggle("hidden", isV2);
+  $("lastFrameCol").style.opacity = isV2 ? "1" : ".45";
+  $("lastUrl").disabled = !isV2; $("dropLast").style.pointerEvents = isV2 ? "" : "none";
+
+  var rp = $("ratioPills"); rp.innerHTML = "";
+  RATIOS.forEach(function(r){
+    var b = document.createElement("button"); b.type="button"; b.className="pill ratio-pill";
+    b.setAttribute("aria-pressed", state.ratio===r ? "true":"false");
+    b.innerHTML = ratioBox(r) + "<span>"+r+"</span>";
+    b.addEventListener("click", function(){ state.ratio=r; renderFormat(); updateStage(); });
+    rp.appendChild(b);
+  });
+  var sp = $("resPills"); sp.innerHTML = "";
+  m.resolutions.forEach(function(r){
+    var b = document.createElement("button"); b.type="button"; b.className="pill";
+    b.setAttribute("aria-pressed", state.resolution===r ? "true":"false");
+    b.textContent = r;
+    b.addEventListener("click", function(){ state.resolution=r; normalizeDuration(); renderFormat(); updateAll(); });
+    sp.appendChild(b);
+  });
+  var dp = $("durPills"), range = $("durRange");
+  if(m.family==="v1"){
+    range.classList.add("hidden"); dp.classList.remove("hidden"); dp.innerHTML="";
+    m.durations.forEach(function(d){
+      var b = document.createElement("button"); b.type="button"; b.className="pill";
+      var disabled = state.resolution==="1080P" && d!==6;
+      b.disabled = disabled; if(disabled) b.style.opacity=".4";
+      b.setAttribute("aria-pressed", state.duration===d ? "true":"false");
+      b.innerHTML = d + "s" + (disabled ? " <small>not at 1080P</small>" : "");
+      b.addEventListener("click", function(){ state.duration=d; renderFormat(); updateAll(); });
+      dp.appendChild(b);
+    });
+  } else {
+    dp.classList.add("hidden"); range.classList.remove("hidden");
+    range.min = m.durMin; range.max = m.durMax; range.value = state.duration;
+  }
+  $("durVal").textContent = state.duration + "s";
+}
+$("durRange").addEventListener("input", function(){
+  state.duration = +$("durRange").value;
+  $("durVal").textContent = state.duration + "s";
+  updateCost(); updateStage();
+});
+
+/* ---------- cost ---------- */
+function perSceneCost(){
+  var m = state.model, r = m.rates[state.resolution];
+  if(r == null) return null;
+  if(m.family==="v2") return r * state.duration;
+  return (typeof r === "object") ? (r[state.duration] != null ? r[state.duration] : null) : r;
+}
+function money(n){ return "$" + n.toFixed(2); }
+function updateCost(){
+  var per = perSceneCost(), n = state.scenes.length;
+  if(per == null){
+    $("costEst").textContent = "—";
+    $("costDetail").textContent = "No published estimate for " + state.model.id + " at " + state.resolution + " — check MiniMax pricing.";
+  } else {
+    $("costEst").innerHTML = "≈ " + money(per*n) + " <small>total estimate</small>";
+    $("costDetail").textContent = money(per) + " × " + n + " scene" + (n>1?"s":"") + " · " + state.model.id + " · " + state.resolution + " · " + state.duration + "s — billed by MiniMax to your key";
+  }
+}
+
+/* ---------- stage ---------- */
+function updateStage(){
+  var frame = $("frame"), r = state.model.family==="v2" ? state.ratio : "16:9";
+  if(state.mode==="image" && state.firstImage && state.firstImage.w && state.firstImage.h){
+    r = state.firstImage.w + "/" + state.firstImage.h;
+    frame.style.aspectRatio = r;
+  } else {
+    frame.style.aspectRatio = r.replace(":","/");
+  }
+  var p = r.split(/[:\/]/), ratioVal = (+p[0])/(+p[1]);
+  frame.classList.toggle("portrait", ratioVal < 0.9);
+  frame.classList.toggle("square", ratioVal >= 0.9 && ratioVal <= 1.15);
+  $("stageMeta").innerHTML =
+    "<span>MODEL " + esc(state.model.id) + "</span><span>" + esc(state.resolution) + "</span><span>" +
+    state.duration + "S</span><span>" + (state.model.family==="v2" ? esc(state.ratio) : "AUTO RATIO") + "</span><span>" +
+    state.scenes.length + " SCENE" + (state.scenes.length>1?"S":"") + "</span>";
+}
+function setRec(live, text){
+  $("recBadge").classList.toggle("live", !!live);
+  $("recText").textContent = text;
+  $("scanFx").style.display = live ? "" : "none";
+}
+function showInPreview(task){
+  state.selectedTask = task;
+  if(task && task.videoUrl){
+    var v = $("previewVideo");
+    if(v.getAttribute("src") !== task.videoUrl){ v.src = task.videoUrl; }
+    v.classList.remove("hidden"); $("frameIdle").classList.add("hidden");
+    $("scanFx").style.display = "none";
+    $("stageActions").classList.remove("hidden");
+    $("dlBtn").href = task.videoUrl;
+    setRec(false, "DONE");
+  }
+}
+$("copyUrlBtn").addEventListener("click", function(){
+  if(state.selectedTask && state.selectedTask.videoUrl) copyText(state.selectedTask.videoUrl, "Video URL copied.");
+});
+
+/* ---------- images ---------- */
+var pickerTarget = null, pickerMultiple = false;
+function openPicker(target, multiple){
+  pickerTarget = target; pickerMultiple = !!multiple;
+  var fp = $("filePicker"); fp.multiple = pickerMultiple; fp.value = ""; fp.click();
+}
+$("filePicker").addEventListener("change", function(){
+  var files = Array.prototype.slice.call($("filePicker").files || []);
+  files.forEach(function(f){ readImage(f, pickerTarget); });
+});
+function wireDrop(id, target, multiple){
+  var el = $(id);
+  el.addEventListener("click", function(){ openPicker(target, multiple); });
+  el.addEventListener("keydown", function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openPicker(target, multiple); } });
+  ["dragover","dragenter"].forEach(function(ev){ el.addEventListener(ev, function(e){ e.preventDefault(); el.classList.add("drag"); }); });
+  ["dragleave","drop"].forEach(function(ev){ el.addEventListener(ev, function(e){ e.preventDefault(); el.classList.remove("drag"); }); });
+  el.addEventListener("drop", function(e){
+    var files = Array.prototype.slice.call((e.dataTransfer && e.dataTransfer.files) || []);
+    files.forEach(function(f){ readImage(f, target); });
+  });
+}
+wireDrop("dropFirst","first",false); wireDrop("dropLast","last",false); wireDrop("dropRefs","refs",true);
+
+function readImage(file, target){
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type)){ toast("Use a JPG, PNG or WebP image."); return; }
+  if(file.size > 20*1024*1024){ toast("Image is over 20 MB — pick a smaller one."); return; }
+  var reader = new FileReader();
+  reader.onload = function(){
+    var dataUrl = reader.result;
+    var img = new Image();
+    img.onload = function(){
+      var finish = function(url, w, h){ addImage(target, { url:url, w:w, h:h, name:file.name }); };
+      if(file.size > 2*1024*1024 || Math.max(img.width, img.height) > 1920){
+        var scale = Math.min(1, 1920 / Math.max(img.width, img.height));
+        var c = document.createElement("canvas");
+        c.width = Math.round(img.width*scale); c.height = Math.round(img.height*scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        finish(c.toDataURL("image/jpeg", 0.88), c.width, c.height);
+      } else finish(dataUrl, img.width, img.height);
+    };
+    img.onerror = function(){ addImage(target, { url:dataUrl, name:file.name }); };
+    img.src = dataUrl;
+  };
+  reader.readAsDataURL(file);
+}
+function addImage(target, item){
+  if(target==="first") state.firstImage = item;
+  else if(target==="last") state.lastImage = item;
+  else {
+    if(state.refImages.length >= 9){ toast("Up to 9 reference images."); return; }
+    state.refImages.push(item);
+  }
+  renderThumbs(); updateStage(); renderFinalPrompt();
+}
+function thumbEl(item, caption, onRemove){
+  var d = document.createElement("div"); d.className="thumb";
+  var img = document.createElement("img"); img.src = item.url; img.alt = caption;
+  var rm = document.createElement("button"); rm.type="button"; rm.className="rm"; rm.textContent="×";
+  rm.setAttribute("aria-label","Remove image");
+  rm.addEventListener("click", onRemove);
+  var cap = document.createElement("div"); cap.className="cap"; cap.textContent = caption;
+  d.appendChild(img); d.appendChild(rm); d.appendChild(cap);
+  return d;
+}
+function renderThumbs(){
+  var f = $("thumbFirst"); f.innerHTML="";
+  if(state.firstImage) f.appendChild(thumbEl(state.firstImage, "First frame", function(){ state.firstImage=null; renderThumbs(); updateStage(); }));
+  var l = $("thumbLast"); l.innerHTML="";
+  if(state.lastImage) l.appendChild(thumbEl(state.lastImage, "Last frame", function(){ state.lastImage=null; renderThumbs(); }));
+  var r = $("thumbRefs"); r.innerHTML="";
+  state.refImages.forEach(function(item, i){
+    r.appendChild(thumbEl(item, "Reference "+(i+1), function(){ state.refImages.splice(i,1); renderThumbs(); renderFinalPrompt(); }));
+  });
+}
+$("addRefUrl").addEventListener("click", function(){
+  var url = $("refUrl").value.trim();
+  if(!/^https?:\/\//.test(url)){ toast("Paste a valid image URL first."); return; }
+  addImage("refs", { url:url, name:"URL image" }); $("refUrl").value="";
+});
+
+/* ---------- API key ---------- */
+$("toggleKey").addEventListener("click", function(){
+  var input = $("apiKey"), show = input.type === "password";
+  input.type = show ? "text" : "password";
+  $("toggleKey").textContent = show ? "Hide" : "Show";
+});
+$("apiKey").addEventListener("input", function(){
+  $("clearKey").classList.toggle("hidden", !$("apiKey").value);
+});
+$("clearKey").addEventListener("click", function(){
+  $("apiKey").value=""; $("clearKey").classList.add("hidden"); toast("Key cleared from this tab.");
+});
+function apiBase(){
+  var proxy = $("proxyUrl").value.trim().replace(/\/+$/,"");
+  return proxy || $("region").value;
+}
+function apiKey(){ return $("apiKey").value.trim(); }
+
+/* ---------- request building ---------- */
+function firstFrameValue(){
+  if(state.firstImage) return state.firstImage.url;
+  var u = $("firstUrl").value.trim(); return u || null;
+}
+function lastFrameValue(){
+  if(state.lastImage) return state.lastImage.url;
+  var u = $("lastUrl").value.trim(); return u || null;
+}
+function buildRequest(sceneIndex){
+  var m = state.model, prompt = buildPrompt(sceneIndex);
+  if(m.family === "v2"){
+    var content = [{ type:"text", text:prompt }];
+    if(state.mode === "image"){
+      var ff = firstFrameValue(), lf = lastFrameValue();
+      if(ff) content.push({ type:"image_url", role:"first_frame", image_url:{ url:ff } });
+      if(lf) content.push({ type:"image_url", role:"last_frame", image_url:{ url:lf } });
+    } else if(state.mode === "reference"){
+      state.refImages.forEach(function(im){
+        content.push({ type:"image_url", role:"reference_image", image_url:{ url:im.url } });
+      });
+    }
+    var body = { model:m.id, content:content, resolution:state.resolution, duration:state.duration, generate_audio:state.audio };
+    body.ratio = state.mode === "image" ? "adaptive" : state.ratio;
+    return { url: apiBase() + "/v2/video_generation", body:body, family:"v2" };
+  }
+  var b = { model:m.id, prompt:prompt, duration:state.duration, resolution:state.resolution, prompt_optimizer:state.optimizer };
+  if(state.mode === "image"){
+    var f = firstFrameValue();
+    if(f) b.first_frame_image = f;
+  }
+  return { url: apiBase() + "/v1/video_generation", body:b, family:"v1" };
+}
+function curlFor(sceneIndex){
+  var req = buildRequest(sceneIndex);
+  var body = JSON.parse(JSON.stringify(req.body));
+  /* keep cURL readable: replace embedded image data with a placeholder */
+  var json = JSON.stringify(body, null, 2).replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g, "data:image/jpeg;base64,<YOUR_IMAGE_BASE64>");
+  return "export MINIMAX_API_KEY=\"paste-your-key-here\"\n\ncurl --request POST \\\n  --url " + req.url + " \\\n  --header \"Authorization: Bearer $MINIMAX_API_KEY\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '" + json.replace(/'/g,"'\\''") + "'";
+}
+$("copyCurl").addEventListener("click", function(){
+  copyText(curlFor(0), "cURL command copied (add your key where marked).");
+});
+
+/* ---------- API calls ---------- */
+function apiFetch(url, options){
+  options = options || {};
+  options.headers = { "Authorization":"Bearer " + apiKey(), "Content-Type":"application/json" };
+  return fetch(url, options).then(function(res){
+    return res.text().then(function(text){
+      var data = null;
+      try{ data = JSON.parse(text); }catch(e){}
+      if(!res.ok){
+        var msg = (data && (data.message || (data.base_resp && data.base_resp.status_msg) || (data.error && data.error.message))) || ("HTTP " + res.status);
+        var err = new Error(friendlyHttp(res.status, msg)); err.status = res.status; throw err;
+      }
+      if(data && data.base_resp && data.base_resp.status_code && data.base_resp.status_code !== 0){
+        throw new Error(data.base_resp.status_msg || ("MiniMax error " + data.base_resp.status_code));
+      }
+      return data || {};
+    });
+  }, function(networkErr){
+    var err = new Error("Network/CORS: your browser could not reach the MiniMax API directly.");
+    err.isNetwork = true; throw err;
+  });
+}
+function friendlyHttp(status, msg){
+  if(status===401 || status===403) return "MiniMax rejected the key (" + status + "). Check the key, and that its region matches Advanced → region. " + msg;
+  if(status===402) return "Insufficient MiniMax balance (402). Top up your pay-as-you-go balance, then try again.";
+  if(status===429) return "Rate limit (429) on your MiniMax account. Wait a minute and retry.";
+  return msg;
+}
+function createTask(sceneIndex){
+  var req = buildRequest(sceneIndex);
+  return apiFetch(req.url, { method:"POST", body:JSON.stringify(req.body) }).then(function(data){
+    var taskId = data.task_id || (data.task && data.task.id) || data.id;
+    if(!taskId) throw new Error("MiniMax did not return a task ID. Response: " + JSON.stringify(data).slice(0,240));
+    return { taskId:String(taskId), family:req.family };
+  });
+}
+function queryTask(task){
+  if(task.family === "v2"){
+    return apiFetch(apiBase() + "/v2/query/video_generation/" + encodeURIComponent(task.taskId)).then(function(data){
+      var t = data.task || data;
+      var status = String(t.status || "").toLowerCase();
+      var url = t.content && t.content.url;
+      if(status==="succeeded" || status==="success") return { state:"done", videoUrl:url };
+      if(status==="failed" || status==="fail" || status==="cancelled" || status==="canceled" || status==="expired")
+        return { state:"failed", error:"MiniMax reported status: " + t.status + (t.error ? " — " + JSON.stringify(t.error).slice(0,200) : "") };
+      return { state:"working", label:t.status || "processing" };
+    });
+  }
+  return apiFetch(apiBase() + "/v1/query/video_generation?task_id=" + encodeURIComponent(task.taskId)).then(function(data){
+    var status = String(data.status || "");
+    if(status === "Success"){
+      if(!data.file_id) return { state:"failed", error:"Task succeeded but returned no file_id." };
+      return apiFetch(apiBase() + "/v1/files/retrieve?file_id=" + encodeURIComponent(data.file_id)).then(function(fd){
+        var url = fd.file && fd.file.download_url;
+        if(!url) return { state:"failed", error:"Could not get a download URL for file " + data.file_id + "." };
+        return { state:"done", videoUrl:url };
+      });
+    }
+    if(status === "Fail") return { state:"failed", error:"MiniMax reported the task failed. Try a simpler prompt or another model." };
+    return { state:"working", label:status || "processing" };
+  });
+}
+
+/* ---------- task cards ---------- */
+var taskSeq = 0;
+function addTaskCard(task){
+  $("emptyTasks").classList.add("hidden");
+  var el = document.createElement("div"); el.className="task"; el.id="task-"+task.localId;
+  el.innerHTML =
+    "<div class='task-top'><p class='task-prompt'></p><span class='status working'>Queued</span></div>" +
+    "<div class='progress'><i></i></div>" +
+    "<p class='task-meta'></p><div class='task-media'></div><p class='task-error hidden'></p>" +
+    "<div class='task-actions'></div>";
+  $("taskList").insertBefore(el, $("taskList").firstChild);
+  task.el = el;
+  updateTaskCard(task);
+}
+function updateTaskCard(task){
+  if(!task.el) return;
+  var el = task.el;
+  el.querySelector(".task-prompt").textContent = task.prompt || "(task lookup)";
+  var badge = el.querySelector(".status");
+  badge.textContent = task.label;
+  badge.className = "status " + (task.state==="done" ? "done" : task.state==="failed" ? "failed" : "working");
+  el.querySelector(".progress").style.display = task.state==="working" ? "" : "none";
+  var elapsed = Math.max(0, Math.round((Date.now()-task.startedAt)/1000));
+  el.querySelector(".task-meta").innerHTML =
+    esc(task.model) + " · " + esc(task.resolution||"") + (task.duration ? " · "+task.duration+"s" : "") +
+    "<br>Task ID: " + esc(task.taskId||"submitting…") +
+    (task.state==="working" ? " · <span class='elapsed'>"+elapsed+"s</span> elapsed" : "");
+  var errEl = el.querySelector(".task-error");
+  if(task.error){ errEl.textContent = task.error; errEl.classList.remove("hidden"); }
+  else errEl.classList.add("hidden");
+
+  var media = el.querySelector(".task-media");
+  if(task.videoUrl && !media.querySelector("video")){
+    var v = document.createElement("video"); v.controls = true; v.playsInline = true; v.src = task.videoUrl;
+    media.appendChild(v);
+  }
+  var actions = el.querySelector(".task-actions"); actions.innerHTML = "";
+  function btn(label, fn, href){
+    var b = document.createElement(href ? "a" : "button");
+    b.className = "btn btn-ghost btn-small"; b.textContent = label;
+    if(href){ b.href = href; b.target="_blank"; b.rel="noopener"; b.setAttribute("download",""); }
+    else { b.type="button"; b.addEventListener("click", fn); }
+    actions.appendChild(b); return b;
+  }
+  if(task.videoUrl){
+    btn("Download MP4", null, task.videoUrl);
+    btn("Preview", function(){ showInPreview(task); window.scrollTo({top:0, behavior:"smooth"}); });
+    btn("Copy URL", function(){ copyText(task.videoUrl, "Video URL copied."); });
+  }
+  if(task.state==="working" && task.taskId){
+    btn("Stop checking", function(){ stopPolling(task, "Stopped checking — the task may still finish on MiniMax. Use its Task ID below to check again."); });
+  }
+  if(task.state!=="working" && task.taskId){
+    btn("Check again", function(){ resumeTask(task); });
+  }
+  if(task.prompt) btn("Copy prompt", function(){ copyText(task.prompt, "Prompt copied."); });
+}
+setInterval(function(){
+  state.tasks.forEach(function(t){
+    if(t.state==="working" && t.el){
+      var e = t.el.querySelector(".elapsed");
+      if(e) e.textContent = Math.max(0, Math.round((Date.now()-t.startedAt)/1000)) + "s";
+    }
+  });
+}, 1000);
+
+function stopPolling(task, note){
+  if(task.timer) clearInterval(task.timer);
+  task.timer = null;
+  if(task.state==="working"){ task.state="failed"; task.label="Stopped"; task.error=note; }
+  updateTaskCard(task); refreshRec();
+}
+function refreshRec(){
+  var working = state.tasks.some(function(t){ return t.state==="working"; });
+  if(working) setRec(true, "GENERATING");
+  else if(state.selectedTask && state.selectedTask.videoUrl) setRec(false, "DONE");
+  else setRec(false, "READY");
+}
+function pollTask(task){
+  var attempts = 0;
+  function tick(){
+    attempts++;
+    if(attempts > 110){ stopPolling(task, "Still not finished after ~15 minutes. Keep the Task ID and check again later."); return; }
+    queryTask(task).then(function(r){
+      if(r.state==="done"){
+        if(task.timer) clearInterval(task.timer); task.timer=null;
+        task.state="done"; task.label="Done"; task.videoUrl=r.videoUrl; task.error=null;
+        updateTaskCard(task); showInPreview(task); refreshRec();
+        toast("Your video is ready — download it soon, links expire.");
+      } else if(r.state==="failed"){
+        if(task.timer) clearInterval(task.timer); task.timer=null;
+        task.state="failed"; task.label="Failed"; task.error=r.error;
+        updateTaskCard(task); refreshRec();
+      } else {
+        task.label = r.label; updateTaskCard(task);
+      }
+    }).catch(function(err){
+      /* transient poll errors: keep trying a few times */
+      task.pollErrors = (task.pollErrors||0) + 1;
+      if(task.pollErrors >= 4 || err.status===401 || err.status===403){
+        if(task.timer) clearInterval(task.timer); task.timer=null;
+        task.state="failed"; task.label="Check failed"; task.error=err.message + " Task ID is saved above — use Check again.";
+        updateTaskCard(task); refreshRec();
+      }
+    });
+  }
+  tick();
+  task.timer = setInterval(tick, 9000);
+}
+function resumeTask(task){
+  if(!apiKey()){ toast("Paste your MiniMax API key first."); $("apiKey").focus(); return; }
+  task.state="working"; task.label="Checking"; task.error=null; task.pollErrors=0; task.startedAt=Date.now();
+  updateTaskCard(task); refreshRec(); pollTask(task);
+}
+
+/* ---------- generate flow ---------- */
+function validate(){
+  if(!apiKey()) return "Paste your MiniMax API key first (step 6). No key yet? Use the guide below the studio.";
+  for(var i=0;i<state.scenes.length;i++){
+    if(!state.scenes[i].trim()) return "Scene " + (i+1) + " is empty — describe what happens in it.";
+    if(buildPrompt(i).length > promptLimit())
+      return "Scene " + (i+1) + " prompt is " + buildPrompt(i).length + " characters — " + state.model.id + " allows up to " + promptLimit() + ". Shorten the scene, dialogue or continuity text.";
+  }
+  if(state.mode==="image" && !firstFrameValue()) return "Image-to-video needs a first frame — upload an image or paste an image URL.";
+  if(state.mode==="reference" && !state.refImages.length) return "Character reference needs at least one reference photo of your character.";
+  return null;
+}
+function showAlert(html){
+  $("genAlert").innerHTML = html ? "<div class='alert'>" + html + "</div>" : "";
+}
+$("generateBtn").addEventListener("click", function(){
+  var problem = validate();
+  if(problem){ showAlert("<b>Almost there</b>" + esc(problem)); toast(problem); return; }
+  showAlert("");
+  var per = perSceneCost(), n = state.scenes.length;
+  $("confirmSummary").innerHTML =
+    "<div class='sum-row'><span>Model</span><span>" + esc(state.model.id) + "</span></div>" +
+    "<div class='sum-row'><span>Scenes</span><span>" + n + " × " + state.duration + "s · " + esc(state.resolution) + (state.model.family==="v2" ? " · " + esc(state.ratio) : "") + "</span></div>" +
+    "<div class='sum-row'><span>Estimated MiniMax charge</span><span>" + (per==null ? "see MiniMax pricing" : "≈ " + money(per*n)) + "</span></div>" +
+    "<div class='sum-row'><span>This site</span><span>Free — $0</span></div>";
+  $("confirmOverlay").classList.add("open");
+});
+$("confirmCancel").addEventListener("click", function(){ $("confirmOverlay").classList.remove("open"); });
+$("confirmOverlay").addEventListener("click", function(e){ if(e.target===this) this.classList.remove("open"); });
+$("confirmGo").addEventListener("click", function(){
+  $("confirmOverlay").classList.remove("open");
+  submitAll();
+});
+function submitAll(){
+  var btn = $("generateBtn"); btn.disabled = true;
+  setRec(true, "GENERATING");
+  var jobs = state.scenes.map(function(_, i){
+    var task = {
+      localId: ++taskSeq, taskId:null, family:state.model.family, model:state.model.id,
+      prompt:buildPrompt(i), resolution:state.resolution, duration:state.duration,
+      state:"working", label:"Submitting", startedAt:Date.now(), sceneIndex:i
+    };
+    state.tasks.push(task); addTaskCard(task);
+    return createTask(i).then(function(res){
+      task.taskId = res.taskId; task.family = res.family; task.label = "Queued";
+      updateTaskCard(task); pollTask(task);
+    }).catch(function(err){
+      task.state="failed"; task.label="Failed"; task.error=err.message;
+      updateTaskCard(task); refreshRec();
+      if(err.isNetwork){
+        showAlert("<b>Your browser blocked the direct call to MiniMax</b>" +
+          "This happens with some browsers/networks (CORS). Options: try again, set a proxy under Advanced → Custom API base, or run the same request yourself:" +
+          "<div class='task-actions'><button type='button' class='btn btn-ghost btn-small' id='alertCurl'>Copy cURL command</button></div>" +
+          "Then paste the returned task ID into “Already have a task ID?” on the right to fetch the video here.");
+        var ac = $("alertCurl");
+        if(ac) ac.addEventListener("click", function(){ copyText(curlFor(task.sceneIndex||0), "cURL command copied (add your key where marked)."); });
+      }
+    });
+  });
+  Promise.all(jobs).then(function(){ btn.disabled = false; refreshRec(); });
+  if(window.innerWidth < 921){
+    setTimeout(function(){ $("taskList").scrollIntoView({behavior:"smooth", block:"start"}); }, 350);
+  }
+}
+
+/* ---------- lookup ---------- */
+$("lookupBtn").addEventListener("click", function(){
+  var id = $("lookupId").value.trim();
+  if(!id){ toast("Paste a task ID first."); return; }
+  if(!apiKey()){ toast("Paste your MiniMax API key first — checking a task needs it."); $("apiKey").focus(); return; }
+  var task = {
+    localId: ++taskSeq, taskId:id, family:$("lookupFamily").value,
+    model:$("lookupFamily").value==="v2" ? "MiniMax-H3 (lookup)" : "Hailuo (lookup)",
+    prompt:"", resolution:"", duration:null, state:"working", label:"Checking", startedAt:Date.now()
+  };
+  state.tasks.push(task); addTaskCard(task); refreshRec(); pollTask(task);
+});
+
+/* ---------- examples ---------- */
+var EXAMPLES = [
+  { tag:"Nepali awareness · dialogue + captions", title:"“सडक हामी सबैको साझा घर हो”",
+    prompt:"A Nepal Police officer stops a man who just threw a plastic wrapper and bottle on a Kathmandu street. The officer points at the litter on the road and questions him firmly but calmly. The man stays silent, ashamed, and looks down. [Push in]",
+    speaker:"The police officer", dialogue:"आफ्नो घरको आँगनमा फोहोर फाल्नुहुन्छ? त्यसोभए अरूको बाटो किन फोहोर बनाउनुहुन्छ?",
+    voiceover:"सडक कसैको घर होइन भन्ने होइन, यो त हामी सबैको साझा घर हो।",
+    continuity:"Same police officer in the same Nepal Police uniform, same man, same street in Tokha Municipality Ward 8, same daylight in every scene.",
+    captions:true, style:"Social awareness", ratio:"9:16", duration:10 },
+  { tag:"Cinematic · text to video", title:"Himalayan dawn",
+    prompt:"A lone trekker with a red backpack walks a narrow ridge trail above a sea of clouds at dawn, prayer flags fluttering in the wind, the first golden light hitting snow peaks behind her. [Tracking shot] then [Pull out] to reveal the vast Himalayan panorama.",
+    speaker:"", dialogue:"", voiceover:"", continuity:"", captions:false, style:"Nature / travel", ratio:"16:9", duration:10 },
+  { tag:"Product ad · image to video tip", title:"Sneaker hero shot",
+    prompt:"A single sneaker rotates slowly on a wet reflective surface as dramatic rim light sweeps across it, fine mist in the air, water droplets flying off in slow motion. [Zoom in] to an extreme close-up of the sole. Tip: switch to Image to video and upload your product photo as the first frame.",
+    speaker:"", dialogue:"", voiceover:"", continuity:"", captions:false, style:"Product ad", ratio:"9:16", duration:6 },
+  { tag:"Character film · multi-scene", title:"The tea seller's morning",
+    prompt:"An elderly Nepali tea seller opens her small roadside stall at sunrise, steam rising from a brass kettle, smiling as the first customer arrives. Warm morning light, gentle bustle of the street waking up. [Static shot]",
+    speaker:"The tea seller", dialogue:"आउनुहोस्, तातो चिया खानुहोस्!",
+    voiceover:"", continuity:"Same elderly Nepali woman in the same maroon sari and shawl, same roadside tea stall, same brass kettle in every scene.",
+    captions:true, style:"Cinematic film", ratio:"16:9", duration:8 }
+];
+EXAMPLES.forEach(function(ex){
+  var b = document.createElement("button"); b.type="button"; b.className="example";
+  b.innerHTML = "<span class='ex-tag'>"+esc(ex.tag)+"</span><b>"+esc(ex.title)+"</b><p>"+esc(ex.prompt)+"</p><span class='use'>Use this example →</span>";
+  b.addEventListener("click", function(){
+    state.scenes = [ex.prompt];
+    $("speaker").value = ex.speaker; $("dialogue").value = ex.dialogue;
+    $("voiceover").value = ex.voiceover; $("continuity").value = ex.continuity;
+    state.captions = ex.captions;
+    $("captionsToggle").setAttribute("aria-pressed", ex.captions ? "true":"false");
+    state.style = STYLES.filter(function(s){ return s.name===ex.style; })[0] || null;
+    $$("#styleChips .chip").forEach(function(c){ c.setAttribute("aria-pressed", state.style && c.textContent===state.style.name ? "true":"false"); });
+    if(state.model.family!=="v2") selectModel(MODELS[0]);
+    state.ratio = ex.ratio; state.duration = ex.duration;
+    renderScenes(false); renderFormat(); updateAll();
+    $("studio").scrollIntoView({behavior:"smooth"});
+    toast("Example loaded — add your key and generate.");
+  });
+  $("exampleGrid").appendChild(b);
+});
+
+/* ---------- pricing table ---------- */
+(function(){
+  var rows = [
+    ["Model","Best for","Rough price"],
+    ["MiniMax-H3 · 768P","Best quality + sound + reference","≈ $0.08 / second"],
+    ["MiniMax-H3 · 2K","Highest resolution","≈ $0.13 / second"],
+    ["MiniMax-H3-Lite · 768P","Cheap H3 drafts","≈ $0.04 / second"],
+    ["MiniMax-H3-Highspeed · 768P","Faster H3","≈ $0.06 / second"],
+    ["MiniMax-Hailuo-2.3 · 768P, 6s","Fixed-length Hailuo clip","≈ $0.28 / clip"],
+    ["MiniMax-Hailuo-2.3-Fast · 768P, 6s","Cheapest image-to-video","≈ $0.19 / clip"],
+    ["MiniMax-Hailuo-02 · 512P, 6s","Lowest-cost draft","≈ $0.08 / clip"],
+    ["This studio","Everything on this page","Free — $0"]
+  ];
+  $("priceTable").innerHTML = rows.map(function(r, i){
+    return "<div class='price-row'><span class='"+(i?"m":"")+"'>"+esc(r[0])+"</span><span class='hide-m'>"+esc(r[1])+"</span><span class='"+(i?"p":"")+"'>"+esc(r[2])+"</span></div>";
+  }).join("");
+})();
+
+/* ---------- init ---------- */
+function updateAll(){ updateCost(); updateStage(); renderFinalPrompt(); }
+renderScenes(false); renderModels(); renderFormat(); renderThumbs(); updateAll(); setRec(false,"READY");
+})();
+</script>
+</body>
+</html>
